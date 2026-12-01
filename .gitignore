@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+*.dpapi
+*.sqlite
+*.log
+.env
+quit.flag
+phone_url.txt
+phone_token.json
+pc_control.json
+pc_control_audit.jsonl

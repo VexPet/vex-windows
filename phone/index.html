@@ -1,0 +1,1280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Vex">
+  <link rel="manifest" id="manifest-link" href="/manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <title>Vex</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --fg: #39FF6A;
+      --hot: #9AFFC0;
+      --muted: #147A3C;
+      --line: #39FF6A;
+      --pad: max(12px, env(safe-area-inset-left));
+      --dock-h: calc(112px + env(safe-area-inset-bottom));
+      --log-min: max(320px, 55vh);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html {
+      margin: 0; padding: 0;
+      background: var(--bg); color: var(--fg);
+      overflow-x: hidden;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    body {
+      margin: 0 auto; padding: 0;
+      max-width: 430px;
+      min-height: 100dvh;
+      height: auto;
+      overflow: visible; /* page can grow if a short screen still overflows */
+      font-family: "Consolas", "IBM Plex Mono", "Courier New", ui-monospace, monospace;
+      background:
+        repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0 2px, rgba(0,20,8,0.35) 2px 3px),
+        #000;
+    }
+    .shell {
+      display: flex;
+      flex-direction: column;
+      min-height: 100dvh;
+    }
+    .page {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      padding: env(safe-area-inset-top) var(--pad) 0;
+    }
+    header {
+      border: 1px solid var(--line); padding: 4px 8px; margin: 8px 0 6px;
+      letter-spacing: 0.08em; font-weight: bold; font-size: 12px; height: 24px;
+      line-height: 14px; overflow: hidden;
+    }
+    h1 {
+      font-size: 20px; margin: 0; letter-spacing: 0.12em;
+      height: 24px; line-height: 24px; overflow: hidden; white-space: nowrap;
+    }
+    .stage {
+      color: var(--muted); margin: 0; font-size: 11px;
+      height: 16px; line-height: 16px; overflow: hidden; white-space: nowrap;
+    }
+    .ticker {
+      color: var(--fg); font-size: 11px; margin: 2px 0 4px;
+      height: 16px; line-height: 16px; overflow: hidden; white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    .sprite-wrap {
+      border: 1px solid var(--muted); background: #000; text-align: center;
+      height: 160px; margin: 0 0 4px; overflow: hidden;
+    }
+    #sprite {
+      width: 148px; height: 148px; image-rendering: pixelated;
+      background: #000; display: inline-block; vertical-align: middle;
+    }
+    .stats-head {
+      display: flex; align-items: center; justify-content: space-between;
+      margin: 0 0 2px;
+    }
+    .stats-head button {
+      appearance: none; background: #000; color: var(--muted);
+      border: 1px solid var(--muted); font: inherit; font-size: 11px;
+      letter-spacing: 0.08em; padding: 2px 8px; min-height: 28px; cursor: pointer;
+    }
+    .stats-head button:active { color: var(--hot); border-color: var(--hot); }
+    .bars {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px;
+      margin: 0 0 2px;
+    }
+    .bar {
+      white-space: pre; font-size: 12px; margin: 0; height: 16px; line-height: 16px;
+      font-variant-numeric: tabular-nums; overflow: hidden;
+    }
+    .traits {
+      color: var(--muted); font-size: 10px; margin: 0 0 6px;
+      height: 16px; line-height: 16px; overflow: hidden; white-space: nowrap;
+    }
+    .stats.collapsed .bars,
+    .stats.collapsed .traits { display: none; }
+    .grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0 0 8px;
+    }
+    button.wire {
+      appearance: none; background: #000; color: var(--fg);
+      border: 1px solid var(--line); font: inherit; font-weight: bold;
+      letter-spacing: 0.08em; padding: 8px 8px; min-height: 40px;
+      cursor: pointer; width: 100%;
+    }
+    button.wire:active, button.wire:focus { color: var(--hot); border-color: var(--hot); outline: none; }
+    button.wire:disabled { color: var(--muted); border-color: var(--muted); }
+    .tabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0 0 6px;
+    }
+    .tabs button {
+      appearance: none; background: #000; color: var(--muted);
+      border: 1px solid var(--muted); font: inherit; font-weight: bold;
+      letter-spacing: 0.1em; padding: 8px 8px; min-height: 36px; cursor: pointer;
+    }
+    .tabs button.on {
+      color: var(--fg); border-color: var(--line);
+    }
+    .log-pane {
+      display: none;
+      position: relative;
+      border: 1px solid var(--muted); background: #000;
+      margin: 0 0 8px;
+      flex: 0 0 auto;
+      flex-direction: column;
+    }
+    .log-pane.on { display: flex; }
+    .log-pane .label {
+      color: var(--muted); font-size: 11px; letter-spacing: 0.1em;
+      padding: 4px 8px 0; height: 18px; line-height: 14px;
+    }
+    .scroller {
+      flex: 0 0 auto;
+      min-height: var(--log-min);
+      height: var(--log-min);
+      max-height: var(--log-min);
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+      overscroll-behavior: contain;
+      padding: 6px 8px 16px;
+      font-size: 15px; line-height: 1.5;
+      word-wrap: break-word; overflow-wrap: anywhere;
+    }
+    .msg { margin: 0 0 10px; }
+    .msg .ts { color: var(--muted); font-size: 11px; margin-right: 6px; }
+    .msg.user { color: var(--hot); }
+    .msg.user .who { color: var(--hot); font-weight: bold; }
+    .msg.vex { color: var(--fg); }
+    .msg.vex .who { color: var(--fg); font-weight: bold; }
+    .msg.meta { color: var(--muted); font-size: 13px; }
+    .pill {
+      position: absolute; right: 10px; bottom: 8px;
+      background: #000; color: var(--hot); border: 1px solid var(--hot);
+      font: inherit; font-size: 12px; letter-spacing: 0.08em;
+      padding: 4px 10px; min-height: 28px; cursor: pointer; display: none;
+      z-index: 2;
+    }
+    .pill.show { display: block; }
+    .dock {
+      position: relative;
+      bottom: auto;
+      flex: 0 0 auto;
+      z-index: 8;
+      background:
+        repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0 2px, rgba(0,20,8,0.35) 2px 3px),
+        #000;
+      border-top: 1px solid var(--muted);
+      padding: 8px var(--pad) calc(8px + env(safe-area-inset-bottom));
+    }
+    .row { display: flex; gap: 8px; margin: 0; }
+    .proposal-card { display:block; margin:0 0 10px; padding:6px; border:1px solid transparent; cursor:pointer; }
+    .proposal-card.sel { border-color: var(--fg, #39FF6A); background: #06180c; }
+    #proposals-status { min-height: 1.3em; margin: 0 0 6px; color: var(--hot, #33ff66); font-size: 13px; }
+
+    .desk { margin: 0 0 8px; }
+    .desk-card {
+      border: 1px solid var(--muted); padding: 6px 8px; margin: 0 0 6px;
+    }
+    .desk-card .label {
+      color: var(--muted); font-size: 11px; letter-spacing: 0.1em;
+      margin: 0 0 4px;
+    }
+    .desk-body {
+      font-size: 12px; line-height: 1.4; white-space: pre-wrap;
+      color: var(--fg); min-height: 1.2em;
+    }
+    .topic-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      border: 1px solid var(--muted); color: var(--fg);
+      font-size: 11px; padding: 2px 6px; margin: 0 4px 4px 0;
+    }
+    .topic-chip button {
+      appearance: none; background: #000; color: var(--muted);
+      border: 0; font: inherit; cursor: pointer; padding: 0;
+    }
+
+    input[type=range] {
+      flex: 1; accent-color: var(--fg); min-height: 32px;
+    }
+    .slide-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 12px; }
+    .slide-row span { color: var(--muted); min-width: 64px; }
+    input[type=text] {
+      flex: 1; background: #000; color: var(--fg); border: 1px solid var(--muted);
+      font: inherit; font-size: 15px; padding: 10px 8px; min-height: 44px; outline: none;
+    }
+    input[type=text]:focus { border-color: var(--fg); }
+    .err { color: #ff6b6b; font-size: 12px; margin: 4px 0 0; min-height: 16px; white-space: pre-wrap; }
+    footer { color: var(--muted); font-size: 10px; margin: 4px 0 0; line-height: 1.3; }
+    @media (max-height: 820px) {
+      .sprite-wrap { height: 100px; }
+      #sprite { width: 92px; height: 92px; }
+      header { margin: 6px 0 4px; }
+      h1 { font-size: 18px; height: 22px; line-height: 22px; }
+      .grid { gap: 6px; margin: 0 0 6px; }
+      button.wire { min-height: 36px; padding: 6px 8px; }
+      footer { display: none; }
+      .err { min-height: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+  <div class="page">
+    <header>┌─ VEX / PHONE LINK ─</header>
+    <h1 id="name">VEX</h1>
+    <div class="stage" id="stage">linking…</div>
+    <div class="ticker" id="ticker">CPU --  RAM --  DSK --  BAT --  UP --</div>
+    <div class="sprite-wrap"><img id="sprite" alt="Vex" width="148" height="148" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></div>
+    <div class="stats" id="stats">
+      <div class="stats-head">
+        <span class="ticker" style="margin:0;flex:1" id="stats-label">STATS</span>
+        <button type="button" id="btn-stats" aria-expanded="true">HIDE STATS</button>
+      </div>
+      <div class="bars" id="bars">
+        <div class="bar" id="bar-hunger">HUN [----------------]   0</div>
+        <div class="bar" id="bar-energy">ENE [----------------]   0</div>
+        <div class="bar" id="bar-mood">MOO [----------------]   0</div>
+        <div class="bar" id="bar-bond">BON [----------------]   0</div>
+      </div>
+      <div class="traits" id="traits"></div>
+    </div>
+    <div class="grid">
+      <button class="wire" data-act="feed">FEED</button>
+      <button class="wire" data-act="pet">TOUCH</button>
+      <button class="wire" id="btn-dream">DREAM</button>
+      <button class="wire" id="btn-deep">DEEP DREAM</button>
+    </div>
+
+    <div class="desk" id="desk">
+      <div class="desk-card" id="resume-card">
+        <div class="label">RESUME</div>
+        <div class="desk-body" id="resume-body">—</div>
+      </div>
+      <div class="desk-card" id="watchman-card" hidden>
+        <div class="label">WATCHMAN</div>
+        <div class="desk-body" id="watchman-body"></div>
+        <div class="row" id="watchman-actions" style="margin-top:6px">
+          <button class="wire" type="button" id="btn-watchman-close">APPROVE CLOSE</button>
+          <button class="wire" type="button" id="btn-watchman-dismiss">DISMISS</button>
+        </div>
+      </div>
+      <div class="desk-card" id="notes-card">
+        <div class="label">QUICK NOTE</div>
+        <div class="desk-body" id="inbox-body">No open notes.</div>
+        <div class="row" style="margin-top:6px">
+          <input id="desk-note" type="text" maxlength="500" autocomplete="off" placeholder="note: buy milk…">
+          <button class="wire" id="btn-desk-note" style="width:72px;flex:0 0 72px;min-height:44px">FILE</button>
+        </div>
+      </div>
+      <div class="desk-card" id="digest-card">
+        <div class="label">DIGEST</div>
+        <div class="desk-body" id="digest-body">No topics pinned.</div>
+        <div id="digest-topics"></div>
+        <div class="row" style="margin-top:6px">
+          <input id="digest-topic" type="text" maxlength="80" autocomplete="off" placeholder="pin a topic…">
+          <button class="wire" id="btn-digest-pin" style="width:72px;flex:0 0 72px;min-height:44px">PIN</button>
+        </div>
+        <button class="wire" type="button" id="btn-digest-refresh" style="margin-top:6px">REFRESH DIGEST</button>
+      </div>
+      <div class="desk-card" id="money-card">
+        <div class="label">MONEY</div>
+        <div class="desk-body" id="money-body">No pulse yet.</div>
+        <div class="row" style="margin-top:6px">
+          <input id="stripe-key" type="password" maxlength="200" autocomplete="off" placeholder="read-only Stripe key (charges / checkout)…">
+          <button class="wire" type="button" id="btn-stripe-key" style="width:72px;flex:0 0 72px;min-height:44px">SAVE</button>
+        </div>
+        <button class="wire" type="button" id="btn-money-pulse" style="margin-top:6px">MONEY PULSE</button>
+      </div>
+      <div class="desk-card" id="sales-card">
+        <div class="label">SALES DESK</div>
+        <div class="desk-body" id="sales-body">No sales ideas yet.</div>
+        <div id="sales-item"></div>
+        <div class="row" style="margin-top:6px">
+          <button class="wire" type="button" id="btn-sales-approve">APPROVE</button>
+          <button class="wire" type="button" id="btn-sales-deny">DENY</button>
+          <button class="wire" type="button" id="btn-sales-copy">COPY</button>
+        </div>
+        <div class="row" style="margin-top:6px">
+          <input id="stripe-sales-key" type="password" maxlength="200" autocomplete="off" placeholder="sales key (Payment Links write)…">
+          <button class="wire" type="button" id="btn-stripe-sales-key" style="width:72px;flex:0 0 72px;min-height:44px">SAVE</button>
+        </div>
+      </div>
+      <div class="desk-card" id="briefing-card">
+        <div class="label">BRIEFING</div>
+        <div class="desk-body" id="briefing-body" style="white-space:pre-line">No briefing yet. It arrives each morning.</div>
+        <div class="row" style="margin-top:6px;flex-wrap:wrap">
+          <button class="wire" type="button" id="btn-briefing-now">BRIEFING NOW</button>
+          <button class="wire" type="button" id="btn-briefing-toggle">TURN OFF</button>
+          <input id="briefing-time" type="time" value="08:00" aria-label="briefing time">
+          <button class="wire" type="button" id="btn-briefing-time">SET TIME</button>
+          <button class="wire" type="button" id="btn-briefing-alerts">ALLOW ALERTS</button>
+        </div>
+        <div class="desk-body" id="routines-body">Routines: none yet.</div>
+        <div class="row" style="margin-top:6px;flex-wrap:wrap" id="routines-actions"></div>
+        <div class="row" style="margin-top:6px;flex-wrap:wrap">
+          <button class="wire" type="button" id="btn-learning-toggle">LEARNING OFF</button>
+        </div>
+      </div>
+      <div class="desk-card" id="brain-card">
+        <div class="label">LOCAL BRAIN</div>
+        <div class="desk-body" id="brain-body">Uses Ollama on this PC when on.</div>
+        <div class="row" style="margin-top:6px">
+          <button class="wire" type="button" id="btn-brain-toggle">TURN ON</button>
+        </div>
+      </div>
+      <div class="desk-card" id="daily-card" hidden>
+        <div class="label">TODAY</div>
+        <div class="desk-body" id="daily-body"></div>
+        <div class="row" style="margin-top:6px">
+          <button class="wire" type="button" id="btn-daily-off">DAILY CARD OFF</button>
+        </div>
+      </div>
+      <div class="desk-card" id="motion-card">
+        <div class="label">MOVEMENT</div>
+        <div class="slide-row"><span>cruise</span>
+          <input id="motion-cruise" type="range" min="40" max="180" step="1" value="92">
+          <span id="motion-cruise-val">92</span>
+        </div>
+        <div class="slide-row"><span>trail</span>
+          <input id="motion-trail" type="range" min="0.08" max="0.55" step="0.01" value="0.22">
+          <span id="motion-trail-val">0.22</span>
+        </div>
+        <div class="row" style="margin-top:6px">
+          <button class="wire" type="button" id="btn-motion-mode">MESH MONKEYS</button>
+          <button class="wire" type="button" id="btn-motion-zerog">ZERO-G</button>
+          <button class="wire" type="button" id="btn-motion-reset">RESET MOVEMENT</button>
+        </div>
+      </div>
+      <div class="desk-card" id="folder-card">
+        <div class="label">FOLDER</div>
+        <div class="desk-body" id="folder-body">No folder pinned.</div>
+        <div class="row" style="margin-top:6px">
+          <input id="folder-path" type="text" maxlength="240" autocomplete="off" placeholder="pin folder path…">
+          <button class="wire" type="button" id="btn-folder-pin" style="width:72px;flex:0 0 72px;min-height:44px">PIN</button>
+        </div>
+        <div class="row" style="margin-top:6px">
+          <input id="folder-query" type="text" maxlength="80" autocomplete="off" placeholder="search folder…">
+          <button class="wire" type="button" id="btn-folder-search" style="width:72px;flex:0 0 72px;min-height:44px">FIND</button>
+        </div>
+        <button class="wire" type="button" id="btn-folder-unpin" style="margin-top:6px">UNPIN FOLDER</button>
+      </div>
+    </div>
+    <div class="tabs">
+      <button type="button" id="tab-chat" class="on">CHAT</button>
+      <button type="button" id="tab-dreams">DREAMS</button>
+      <button type="button" id="tab-proposals">PROPOSALS</button>
+    </div>
+    <div class="log-pane on" id="chat-pane">
+      <div class="label">CHAT</div>
+      <div class="scroller" id="chat"></div>
+      <button class="pill" id="chat-pill" type="button">▼ new</button>
+    </div>
+    <div class="log-pane" id="dream-pane">
+      <div class="label">DREAM LOG</div>
+      <div class="scroller" id="dreams"></div>
+      <button class="pill" id="dream-pill" type="button">▼ new</button>
+    </div>
+    <div class="log-pane" id="proposals-pane">
+      <div class="label">PROPOSALS</div>
+      <div class="meta" id="proposals-status">Click a proposal to select it, then APPROVE or DENY.</div>
+      <div style="padding:0 10px 6px">
+        <button class="wire" type="button" id="btn-approve-all">APPROVE ALL</button>
+        <button class="wire" type="button" id="btn-show-failed">FAILED hidden</button>
+      </div>
+      <div class="scroller" id="proposals"></div>
+    </div>
+  </div>
+  <div class="dock">
+    <div class="row">
+      <input id="say" type="text" maxlength="500" autocomplete="off" placeholder="whisper to Vex…">
+      <button class="wire" id="btn-say" style="width:72px;flex:0 0 72px">SAY</button>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <button class="wire" id="btn-talk" style="flex:1;min-height:44px">TALK</button>
+    </div>
+    <div class="err" id="err"></div>
+    <footer>Anywhere link via Cloudflare. It changes each time Vex restarts — use the new URL from the Phone link menu.</footer>
+  </div>
+  </div>
+  <script>
+    const params = new URLSearchParams(location.search);
+    let T = params.get("t") || params.get("token") || "";
+    try {
+      if (T) localStorage.setItem("vex_t", T);
+      else T = localStorage.getItem("vex_t") || "";
+    } catch (e) {}
+    const $ = (id) => document.getElementById(id);
+    const err = (m) => { $("err").textContent = m || ""; };
+    function tokUrl(path) {
+      const u = new URL(path, location.origin);
+      if (T) u.searchParams.set("t", T);
+      return u.toString();
+    }
+    if (T) $("manifest-link").href = tokUrl("/manifest.webmanifest");
+
+    const statsBox = $("stats");
+    $("btn-stats").addEventListener("click", () => {
+      const hide = !statsBox.classList.contains("collapsed");
+      statsBox.classList.toggle("collapsed", hide);
+      $("btn-stats").textContent = hide ? "SHOW STATS" : "HIDE STATS";
+      $("btn-stats").setAttribute("aria-expanded", hide ? "false" : "true");
+    });
+
+    function showTab(name) {
+      $("tab-chat").classList.toggle("on", name === "chat");
+      $("tab-dreams").classList.toggle("on", name === "dreams");
+      $("tab-proposals").classList.toggle("on", name === "proposals");
+      $("chat-pane").classList.toggle("on", name === "chat");
+      $("dream-pane").classList.toggle("on", name === "dreams");
+      $("proposals-pane").classList.toggle("on", name === "proposals");
+      if (name === "proposals") loadProposals();
+    }
+    $("tab-chat").addEventListener("click", () => showTab("chat"));
+    $("tab-dreams").addEventListener("click", () => showTab("dreams"));
+    $("tab-proposals").addEventListener("click", () => showTab("proposals"));
+    $("btn-approve-all").addEventListener("click", () => approveAll());
+    $("btn-show-failed").addEventListener("click", () => {
+      showFailedProposals = !showFailedProposals;
+      loadProposals();
+    });
+    let proposalNonce = "";
+    let selectedProposalId = "";
+    function setProposalStatus(msg) {
+      const s = $("proposals-status");
+      if (s) s.textContent = msg || "";
+    }
+    let showFailedProposals = false;
+    function updateFailedButton(hidden) {
+      const btn = $("btn-show-failed");
+      if (!btn) return;
+      if (showFailedProposals) btn.textContent = "HIDE FAILED";
+      else if (hidden) btn.textContent = "FAILED hidden (" + hidden + ")";
+      else btn.textContent = "FAILED hidden";
+    }
+    async function approveAll() {
+      err("");
+      let n = 0;
+      try {
+        const data = await api("/api/proposals");
+        proposalNonce = data.nonce || proposalNonce;
+        n = Number(data.pending_count || 0);
+        if (!n && Array.isArray(data.items)) {
+          n = data.items.filter((i) => i && i.status === "pending").length;
+        }
+      } catch (e) { err(e.message); return; }
+      if (!n) { setProposalStatus("No pending proposals to approve."); return; }
+      const noun = n === 1 ? "proposal" : "proposals";
+      if (!window.confirm("Approve and apply " + n + " " + noun + "?")) return;
+      setProposalStatus("Working…");
+      try {
+        const data = await api("/api/proposals", { method: "POST", body: JSON.stringify({
+          action: "approve_all",
+          nonce: proposalNonce,
+        })});
+        proposalNonce = data.nonce || proposalNonce;
+        await loadProposals();
+        setProposalStatus(data.message || data.error || "Done.");
+      } catch (e) {
+        setProposalStatus(e.message || "That didn't take.");
+      }
+    }
+    async function loadProposals() {
+      const data = await api("/api/proposals" + (showFailedProposals ? "?failed=1" : ""));
+      proposalNonce = data.nonce || "";
+      const el = $("proposals");
+      const items = data.items || [];
+      const hidden = data.failed_hidden || 0;
+      updateFailedButton(hidden);
+      if (!items.length) {
+        el.innerHTML = hidden
+          ? "<div class=\"meta\">No open proposals. " + hidden + " failed are hidden — tap FAILED to see them.</div>"
+          : "<div class=\"meta\">No proposals. Only you can approve one.</div>";
+        return;
+      }
+      el.innerHTML = items.map((i) => {
+        const pending = i.status === "pending";
+        const isIdea = i.kind === "idea" || i.needs_implementation;
+        let tag = i.status;
+        if (isIdea) {
+          if (i.status === "approved" && i.implementation_id) tag = i.status + ", idea, implementation filed as #" + i.implementation_id;
+          else if (i.status === "approved") tag = i.status + ", idea, awaiting implementation — Approve again to draft code";
+          else tag = i.status + ", idea, needs implementation";
+        }
+        const denyBtn = "<button type=button class=wire data-pact=deny data-id=\"" + esc(i.id) + "\">DENY</button>";
+        const approveLabel = i.can_redraft ? "DRAFT CODE" : "APPROVE";
+        const approveBtn = "<button type=button class=wire data-pact=approve data-id=\"" + esc(i.id) + "\">" + approveLabel + "</button> ";
+        const btns = (pending || i.can_redraft) ? (approveBtn + denyBtn) : "";
+        const sel = (selectedProposalId && selectedProposalId === i.id) ? " sel" : "";
+        let rawNote = (i.note && String(i.note).trim()) ? String(i.note).trim() : "";
+        if (/429|rate[\s-]?limit|the brain did not answer/i.test(rawNote)) {
+          rawNote = "rate-limited — I'll retry drafting automatically";
+        }
+        const reason = rawNote
+          ? "<div class=\"meta\">reason: " + esc(rawNote) + "</div>"
+          : "";
+        const diff = (i.diff && i.status !== "failed")
+          ? "<pre class=\"meta\" style=\"white-space:pre-wrap\">" + esc((i.diff || "").slice(0, 800)) + "</pre>"
+          : "";
+        return "<div class=\"proposal-card" + sel + "\" data-id=\"" + esc(i.id) + "\">"
+          + "<div>#" + esc(i.id) + " [" + esc(tag) + "] " + esc(i.title) + " (risk " + esc(i.risk) + ")</div>"
+          + "<div class=\"meta\">" + esc(i.rationale || "") + "</div>"
+          + reason
+          + diff
+          + btns + "</div>";
+      }).join("");
+      if (hidden && !showFailedProposals) {
+        const cur = $("proposals-status");
+        if (cur && (!cur.textContent || cur.textContent.indexOf("Click a proposal") === 0 || cur.textContent.indexOf("failed hidden") >= 0)) {
+          setProposalStatus("Click a proposal to select it, then APPROVE or DENY. " + hidden + " failed hidden.");
+        }
+      }
+      el.querySelectorAll(".proposal-card").forEach((card) => {
+        card.addEventListener("click", (ev) => {
+          if (ev.target && ev.target.closest && ev.target.closest("[data-pact]")) return;
+          selectedProposalId = card.getAttribute("data-id") || "";
+          el.querySelectorAll(".proposal-card").forEach((c) => c.classList.toggle("sel", c === card));
+          if (selectedProposalId) setProposalStatus("Selected #" + selectedProposalId + ".");
+        });
+      });
+      el.querySelectorAll("[data-pact]").forEach((btn) => {
+        btn.addEventListener("click", async (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          const id = btn.getAttribute("data-id") || selectedProposalId || "";
+          selectedProposalId = id;
+          if (!id) { setProposalStatus("Select a proposal first."); return; }
+          setProposalStatus("Working…");
+          try {
+            const data = await api("/api/proposals", { method: "POST", body: JSON.stringify({
+              action: btn.getAttribute("data-pact"),
+              id: id,
+              nonce: proposalNonce,
+            })});
+            const msg = data.message || data.error || (data.ok ? "Done." : "That didn't take.");
+            await loadProposals();
+            setProposalStatus(msg);
+            err(data.ok || data.message ? "" : (data.error || msg));
+          } catch (e) {
+            const msg = e.message || String(e);
+            setProposalStatus(msg);
+            err(msg);
+          }
+        });
+      });
+    }
+
+    async function api(path, opts) {
+      const res = await fetch(tokUrl(path), Object.assign({
+        headers: { "Content-Type": "application/json" },
+      }, opts || {}));
+      const text = await res.text();
+      let data = {};
+      try { data = text ? JSON.parse(text) : {}; } catch (e) { data = { raw: text }; }
+      if (!res.ok) {
+        throw new Error(data.error || data.message || ("HTTP " + res.status));
+      }
+      return data;
+    }
+    function bar(key, val) {
+      const v = Math.max(0, Math.min(100, Number(val) || 0));
+      const filled = Math.round(16 * v / 100);
+      return key.slice(0, 3).toUpperCase() + " [" + "#".repeat(filled) + "-".repeat(16 - filled) + "] " + String(Math.round(v)).padStart(3, " ");
+    }
+    function esc(s) {
+      return String(s || "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+    }
+    function setText(id, value) {
+      const el = $(id);
+      if (el && el.textContent !== value) el.textContent = value;
+    }
+    let talkEndsAt = 0;
+    let talkTick = 0;
+    function renderTalk(s) {
+      const btn = $("btn-talk");
+      if (!btn) return;
+      const v = (s && s.voice) || {};
+      if (v.listening) {
+        const sec = Math.max(0, Number(v.remaining_s) || 0);
+        talkEndsAt = Date.now() + sec * 1000;
+        btn.textContent = "LISTENING… " + sec + "s";
+        if (!talkTick) {
+          talkTick = setInterval(() => {
+            if (!talkEndsAt) return;
+            const left = Math.max(0, Math.ceil((talkEndsAt - Date.now()) / 1000));
+            btn.textContent = "LISTENING… " + left + "s";
+            if (left <= 0) {
+              talkEndsAt = 0;
+              refresh().catch(() => {});
+            }
+          }, 250);
+        }
+      } else if (v.loading) {
+        talkEndsAt = 0;
+        btn.textContent = "LOADING…";
+      } else {
+        talkEndsAt = 0;
+        if (talkTick) { clearInterval(talkTick); talkTick = 0; }
+        btn.textContent = "TALK";
+      }
+    }
+    function renderStatus(s) {
+      renderTalk(s);
+      const tag = s.sleeping ? "  [DREAMING]" : "";
+      setText("name", String(s.name || "VEX").toUpperCase() + tag);
+      setText("stage", (s.stage_label || s.stage || "kit") + "  ·  GEN " + (s.generation || 1) + (s.brain ? "  ·  " + s.brain : "") + (s.pose ? "  ·  " + s.pose : ""));
+      setText("ticker", s.ticker || "CPU --  RAM --  DSK --  BAT --  UP --");
+      ["hunger", "energy", "mood", "bond"].forEach((k) => setText("bar-" + k, bar(k, s[k])));
+      const traits = s.traits || {};
+      const keys = Object.keys(traits);
+      setText("traits", keys.length
+        ? "TRAITS  " + keys.map((k) => k + " " + Number(traits[k]).toFixed(2)).join("  ")
+        : "");
+    }
+
+    function nearBottom(el, px) {
+      return el.scrollHeight - el.scrollTop - el.clientHeight <= (px || 40);
+    }
+    function fmtTime(at, when) {
+      if (when) return when;
+      if (!at) return "";
+      const n = Number(at);
+      if (!n) return "";
+      const d = n > 1e12 ? new Date(n) : new Date(n * 1000);
+      return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    }
+    function chatNode(m, id) {
+      const div = document.createElement("div");
+      div.className = "msg " + (m.role === "user" ? "user" : m.role === "meta" ? "meta" : "vex");
+      div.dataset.id = id;
+      const ts = fmtTime(m.at, m.when);
+      const who = m.role === "user" ? "> " : m.role === "meta" ? "" : "Vex: ";
+      div.innerHTML = (ts ? "<span class='ts'>" + esc(ts) + "</span>" : "") +
+        (who ? "<span class='who'>" + esc(who) + "</span>" : "") +
+        esc(m.content || m.text || "");
+      return div;
+    }
+    function dreamNode(d, id) {
+      const div = document.createElement("div");
+      div.className = "msg vex";
+      div.dataset.id = id;
+      const head = "[" + (d.when || "") + "  " + String(d.source || "local").toUpperCase() + (d.kind ? "  " + String(d.kind).toUpperCase() : "") + "]";
+      div.innerHTML = "<div class='meta'><span class='ts'>" + esc(head) + "</span></div>" + esc(d.text || "");
+      return div;
+    }
+    function bindScroller(box, pill) {
+      box.addEventListener("scroll", () => {
+        if (nearBottom(box, 40)) pill.classList.remove("show");
+      }, { passive: true });
+      pill.addEventListener("click", () => {
+        box.scrollTop = box.scrollHeight;
+        pill.classList.remove("show");
+      });
+    }
+    const seenChat = new Set();
+    const seenDreams = new Set();
+    function appendList(box, pill, items, seen, makeNode, emptyText, forceBottom) {
+      if (!box.dataset.ready) {
+        if (!items || !items.length) {
+          const empty = document.createElement("div");
+          empty.className = "msg meta";
+          empty.dataset.id = "empty";
+          empty.textContent = emptyText;
+          box.appendChild(empty);
+        }
+        box.dataset.ready = "1";
+      }
+      if (!items || !items.length) return 0;
+      const firstFill = !seen.size;
+      const stick = firstFill || forceBottom || nearBottom(box, 40);
+      let added = 0;
+      const placeholder = box.querySelector('[data-id="empty"]');
+      for (const m of items) {
+        const id = String(m.id || m.role + ":" + (m.content || m.text || ""));
+        if (seen.has(id)) continue;
+        seen.add(id);
+        if (placeholder) placeholder.remove();
+        box.appendChild(makeNode(m, id));
+        added++;
+      }
+      if (added) {
+        if (stick) {
+          box.scrollTop = box.scrollHeight;
+          pill.classList.remove("show");
+        } else {
+          pill.classList.add("show");
+        }
+      }
+      return added;
+    }
+    function addEphemeral(box, pill, id, role, text) {
+      if (box.querySelector('[data-id="' + id + '"]')) return;
+      const stick = nearBottom(box, 40);
+      const placeholder = box.querySelector('[data-id="empty"]');
+      if (placeholder) placeholder.remove();
+      box.appendChild(chatNode({ role: role, content: text }, id));
+      if (stick) {
+        box.scrollTop = box.scrollHeight;
+        pill.classList.remove("show");
+      }
+    }
+    function dropEphemeral(id) {
+      const n = document.querySelector('[data-id="' + id + '"]');
+      if (n) n.remove();
+    }
+
+    bindScroller($("chat"), $("chat-pill"));
+    bindScroller($("dreams"), $("dream-pill"));
+
+
+    let deskNonce = "";
+    function rememberNonce(data) {
+      if (data && data.nonce) deskNonce = data.nonce;
+    }
+    function renderResume(data) {
+      rememberNonce(data);
+      const el = $("resume-body");
+      if (!el) return;
+      const text = (data && (data.text || ((data.line1 || "") + "\n" + (data.line2 || "")))) || "—";
+      el.textContent = text.trim() || "—";
+    }
+    function renderWatchman(data) {
+      rememberNonce(data);
+      const card = $("watchman-card");
+      const body = $("watchman-body");
+      const closeBtn = $("btn-watchman-close");
+      if (!card) return;
+      const alert = data && data.alert;
+      if (!alert || !alert.text) {
+        card.hidden = true;
+        body.textContent = "";
+        card.dataset.id = "";
+        return;
+      }
+      card.hidden = false;
+      body.textContent = alert.text;
+      card.dataset.id = alert.id || "";
+      closeBtn.style.display = alert.can_close ? "" : "none";
+    }
+    function renderNotes(data) {
+      rememberNonce(data);
+      const body = $("inbox-body");
+      if (!body) return;
+      const rows = (data && (data.inbox || data.notes)) || [];
+      if (!rows.length) {
+        body.textContent = (data && data.line) || "No open notes.";
+        return;
+      }
+      body.textContent = rows.map((row) => (row.n || "") + ". " + (row.text || "")).join(" · ");
+    }
+    function renderSales(data) {
+      rememberNonce(data);
+      const body = $("sales-body");
+      const box = $("sales-item");
+      if (!body || !box) return;
+      const current = data && data.current;
+      const pending = (data && data.pending) || 0;
+      const more = Math.max(0, pending - (current && current.status === "pending" ? 1 : 0));
+      if (!current) {
+        body.textContent = (data && data.line) || "No sales ideas waiting. I draft; you tap APPROVE or DENY one at a time. I never send or post.";
+        box.innerHTML = "";
+        box.dataset.id = "";
+        return;
+      }
+      let line = "#" + (current.id || "") + " [" + (current.status || "") + "] " + (current.title || current.kind || "");
+      if (more) line += " — " + more + " more waiting";
+      if (data && data.has_sales_key) line += "";
+      else line += " (no sales write key yet)";
+      body.textContent = line;
+      box.dataset.id = current.id || "";
+      const rationale = current.rationale ? "<div class=\"meta\">" + esc(current.rationale) + "</div>" : "";
+      const text = current.text ? "<div class=\"meta\" style=\"white-space:pre-wrap\">" + esc(current.text) + "</div>" : "";
+      const url = current.payment_url ? "<div class=\"meta\">link: " + esc(current.payment_url) + "</div>" : "";
+      box.innerHTML = "<div class=\"proposal-card sel\" data-id=\"" + esc(current.id || "") + "\">"
+        + "<div>" + esc(current.title || current.kind || "") + "</div>"
+        + rationale + text + url + "</div>";
+    }
+    function renderMoney(data) {
+      rememberNonce(data);
+      const body = $("money-body");
+      if (!body) return;
+      if (data && data.has_key) {
+        body.textContent = data.text || "Key saved. No pulse yet.";
+      } else {
+        body.textContent = data && data.text ? data.text : "Needs a restricted Stripe key (read-only). It is encrypted on the laptop and never shown.";
+      }
+    }
+    function renderDigest(data) {
+      rememberNonce(data);
+      const body = $("digest-body");
+      const box = $("digest-topics");
+      if (body) body.textContent = (data && data.text) || "No topics pinned.";
+      if (!box) return;
+      box.innerHTML = "";
+      (data && data.topics || []).forEach((topic) => {
+        const chip = document.createElement("span");
+        chip.className = "topic-chip";
+        chip.appendChild(document.createTextNode(topic + " "));
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = "×";
+        btn.setAttribute("aria-label", "unpin " + topic);
+        btn.addEventListener("click", () => digestAct("unpin", topic));
+        chip.appendChild(btn);
+        box.appendChild(chip);
+      });
+    }
+
+    function renderDaily(data) {
+      rememberNonce(data);
+      const card = $("daily-card");
+      const body = $("daily-body");
+      if (!card) return;
+      const text = (data && data.text) || "";
+      if (text) {
+        card.hidden = false;
+        body.textContent = text;
+      } else {
+        card.hidden = true;
+        body.textContent = "";
+      }
+      const btn = $("btn-daily-off");
+      if (btn) btn.textContent = (data && data.enabled === false) ? "DAILY CARD ON" : "DAILY CARD OFF";
+    }
+    function renderMotion(data) {
+      rememberNonce(data);
+      const s = (data && data.settings) || {};
+      const cruise = $("motion-cruise");
+      const trail = $("motion-trail");
+      if (cruise && s.cruise_speed != null) {
+        cruise.value = s.cruise_speed;
+        $("motion-cruise-val").textContent = Math.round(s.cruise_speed);
+      }
+      if (trail && s.trail_amp != null) {
+        trail.value = s.trail_amp;
+        $("motion-trail-val").textContent = Number(s.trail_amp).toFixed(2);
+      }
+      const modeBtn = $("btn-motion-mode");
+      if (modeBtn) {
+        const erratic = String(s.mode || "smooth").toLowerCase() === "erratic";
+        modeBtn.textContent = erratic ? "CALM CORE" : "MESH MONKEYS";
+      }
+      const zg = $("btn-motion-zerog");
+      if (zg) zg.textContent = data && data.zero_g ? "LAND" : "ZERO-G";
+    }
+    function renderFolder(data) {
+      rememberNonce(data);
+      const body = $("folder-body");
+      if (!body) return;
+      if (data && data.message && data.hits) body.textContent = data.message;
+      else if (data && data.path) body.textContent = "Pinned: " + data.path;
+      else body.textContent = "No folder pinned.";
+    }
+    async function loadDesk() {
+      try {
+        const r = await api("/api/resume");
+        renderResume(r);
+      } catch (e) {}
+      try {
+        const w = await api("/api/watchman");
+        renderWatchman(w);
+      } catch (e) {}
+      try {
+        const n = await api("/api/notes");
+        renderNotes(n);
+      } catch (e) {}
+      try {
+        const d = await api("/api/digest");
+        renderDigest(d);
+      } catch (e) {}
+      try {
+        const day = await api("/api/daily");
+        renderDaily(day);
+      } catch (e) {}
+      try {
+        const mon = await api("/api/money");
+        renderMoney(mon);
+      } catch (e) {}
+      try {
+        const sales = await api("/api/sales");
+        renderSales(sales);
+      } catch (e) {}
+      try {
+        const br = await api("/api/brain");
+        renderBrain(br);
+      } catch (e) {}
+      try {
+        const bf = await api("/api/briefing");
+        renderBriefing(bf);
+      } catch (e) {}
+      try {
+        const m = await api("/api/motion");
+        renderMotion(m);
+      } catch (e) {}
+      try {
+        const f = await api("/api/folder");
+        renderFolder(f);
+      } catch (e) {}
+    }
+    let lastBriefingId = localStorage.getItem("vexBriefingSeen") || "";
+    function renderBriefing(data) {
+      const body = $("briefing-body");
+      if (!body || !data) return;
+      if (data.nonce) rememberNonce(data);
+      const on = !!data.enabled;
+      const hh = String(data.hour == null ? 8 : data.hour).padStart(2, "0");
+      const mm = String(data.minute || 0).padStart(2, "0");
+      const last = data.last || null;
+      body.textContent = (on ? "Daily at " + hh + ":" + mm : "Briefing off") + "\n" + (last && last.text ? last.text : "No briefing yet.");
+      $("btn-briefing-toggle").textContent = on ? "TURN OFF" : "TURN ON";
+      const t = $("briefing-time"); if (t && document.activeElement !== t) t.value = hh + ":" + mm;
+      if (last && last.id && last.id !== lastBriefingId) {
+        if (lastBriefingId && "Notification" in window && Notification.permission === "granted") {
+          try { new Notification("Vex briefing", { body: String(last.text || "").slice(0, 180) }); } catch (e) {}
+        }
+        lastBriefingId = last.id; localStorage.setItem("vexBriefingSeen", last.id);
+      }
+      const rows = (data.routines || []).filter((r) => r.status === "pending" || r.status === "active");
+      $("routines-body").textContent = rows.length ? "Routines (nothing runs until you approve):" : "Routines: none yet.";
+      const box = $("routines-actions"); box.innerHTML = "";
+      rows.forEach((r) => {
+        const line = document.createElement("div");
+        const steps = (r.steps || []).map((x) => String(x).replace(/^Vex, /, "")).join(" → ");
+        line.textContent = "#" + r.id + " [" + r.status + "] " + steps + (r.kind === "time" ? " @ " + r.at : " (run routine " + r.id + ")");
+        box.appendChild(line);
+        if (r.status === "pending") {
+          const a = document.createElement("button"); a.className = "wire"; a.type = "button"; a.textContent = "APPROVE #" + r.id;
+          a.addEventListener("click", () => briefingAct("approve_routine", { id: r.id }));
+          box.appendChild(a);
+        }
+        const d = document.createElement("button"); d.className = "wire"; d.type = "button"; d.textContent = "DROP #" + r.id;
+        d.addEventListener("click", () => briefingAct("drop_routine", { id: r.id }));
+        box.appendChild(d);
+      });
+      $("btn-learning-toggle").textContent = data.learning ? "LEARNING OFF" : "LEARNING ON";
+    }
+    async function briefingAct(action, extra) {
+      err("");
+      try {
+        const r = await api("/api/briefing", { method: "POST", body: JSON.stringify(Object.assign({ action: action, nonce: deskNonce }, extra || {})) });
+        rememberNonce(r);
+        renderBriefing(r);
+        if (r && r.message && !r.ok) err(r.message);
+      } catch (e) { err("briefing action failed"); }
+    }
+    function renderBrain(data) {
+      const body = $("brain-body");
+      const btn = $("btn-brain-toggle");
+      if (!body || !btn) return;
+      if (data && data.nonce) rememberNonce(data);
+      const on = !!(data && data.enabled);
+      body.textContent = (data && data.line) || (on ? "Local brain on." : "Local brain off. Uses Ollama on this PC.");
+      btn.textContent = on ? "TURN OFF" : "TURN ON";
+    }
+    async function fileDeskNote() {
+
+      const input = $("desk-note");
+      const text = (input.value || "").trim();
+      if (!text) return;
+      input.value = "";
+      err("");
+      try {
+        const r = await api("/api/notes", { method: "POST", body: JSON.stringify({ text: text, nonce: deskNonce }) });
+        rememberNonce(r);
+        if (r.message) err(r.ok || r.pending ? "" : (r.error || r.message));
+        if (r.message) $("resume-body").dataset.last = r.message;
+        await loadDesk();
+        if (r.message) {
+          const box = $("resume-body");
+          if (box && !r.ok && r.error) err(r.message);
+        }
+      } catch (e) { err(e.message); }
+    }
+    async function watchmanAct(action) {
+      err("");
+      const id = $("watchman-card").dataset.id || "";
+      try {
+        const r = await api("/api/watchman", { method: "POST", body: JSON.stringify({ action: action, id: id, nonce: deskNonce }) });
+        rememberNonce(r);
+        renderWatchman(r);
+        if (r.message || r.error) err(r.ok ? r.message : (r.message || r.error));
+        await loadDesk();
+      } catch (e) { err(e.message); }
+    }
+    async function digestAct(action, topic) {
+      err("");
+      try {
+        const r = await api("/api/digest", { method: "POST", body: JSON.stringify({ action: action, topic: topic || "", nonce: deskNonce }) });
+        rememberNonce(r);
+        renderDigest(r);
+        if (!r.ok && (r.message || r.error)) err(r.message || r.error);
+      } catch (e) { err(e.message); }
+    }
+    async function refresh() {
+      const s = await api("/api/status");
+      renderStatus(s);
+      loadDesk().catch(() => {});
+      const ch = await api("/api/chat");
+      appendList($("chat"), $("chat-pill"), ch.messages || [], seenChat, chatNode,
+        "Say something. Offline brain is always on.");
+      const dr = await api("/api/dreams");
+      appendList($("dreams"), $("dream-pill"), dr.dreams || [], seenDreams, dreamNode, "No dreams yet.");
+    }
+    function tickSprite() {
+      $("sprite").src = tokUrl("/api/sprite") + "&n=" + Date.now();
+    }
+    async function doAction(act) {
+      err("");
+      try {
+        const s = await api("/api/action", { method: "POST", body: JSON.stringify({ action: act }) });
+        if (s.status) renderStatus(s.status);
+        if (s.line) {
+          showTab("chat");
+          addEphemeral($("chat"), $("chat-pill"), "act-" + Date.now(), "vex", s.line);
+        }
+        if (s.error) err(s.error);
+      } catch (e) { err(e.message); }
+    }
+    async function say() {
+      const text = $("say").value.trim();
+      if (!text) return;
+      $("say").value = "";
+      err("");
+      showTab("chat");
+      addEphemeral($("chat"), $("chat-pill"), "local-user-" + Date.now(), "user", text);
+      addEphemeral($("chat"), $("chat-pill"), "pending", "meta", "thinking…");
+      $("chat").scrollTop = $("chat").scrollHeight;
+      try {
+        const r = await api("/api/chat", { method: "POST", body: JSON.stringify({ text: text }) });
+        dropEphemeral("pending");
+        appendList($("chat"), $("chat-pill"), r.messages || [], seenChat, chatNode, "", true);
+        if (r.status) renderStatus(r.status);
+      } catch (e) {
+        dropEphemeral("pending");
+        err(e.message);
+        refresh().catch(() => {});
+      }
+    }
+    async function dream(kind) {
+      err("");
+      const btn = kind === "deep" ? $("btn-deep") : $("btn-dream");
+      btn.disabled = true;
+      showTab("dreams");
+      addEphemeral($("dreams"), $("dream-pill"), "pending-dream", "meta", "dreaming" + (kind === "deep" ? " (deep)" : "") + "…");
+      try {
+        const r = await api("/api/dream", { method: "POST", body: JSON.stringify({ kind: kind }) });
+        dropEphemeral("pending-dream");
+        if (r.status) renderStatus(r.status);
+        if (r.dreams) appendList($("dreams"), $("dream-pill"), r.dreams, seenDreams, dreamNode, "", true);
+        if (r.text) addEphemeral($("dreams"), $("dream-pill"), "dream-" + Date.now(), "vex", r.text);
+        if (r.error) err(r.error);
+      } catch (e) {
+        dropEphemeral("pending-dream");
+        err(e.message);
+      }
+      btn.disabled = false;
+    }
+    document.querySelectorAll("button[data-act]").forEach((b) => {
+      b.addEventListener("click", () => doAction(b.getAttribute("data-act")));
+    });
+    $("btn-desk-note").addEventListener("click", fileDeskNote);
+    $("desk-note").addEventListener("keydown", (e) => { if (e.key === "Enter") fileDeskNote(); });
+    async function moneyAct(payload) {
+      err("");
+      try {
+        const r = await api("/api/money", { method: "POST", body: JSON.stringify(Object.assign({ nonce: deskNonce }, payload)) });
+        rememberNonce(r);
+        renderMoney(r);
+        if ($("stripe-key") && payload && payload.key) $("stripe-key").value = "";
+        if (!r.ok && (r.message || r.error)) err(r.message || r.error);
+      } catch (e) { err(e.message); }
+    }
+    $("btn-stripe-key").addEventListener("click", () => {
+      const key = (($("stripe-key") && $("stripe-key").value) || "").trim();
+      if (!key) return;
+      moneyAct({ action: "set_key", key: key });
+    });
+    $("btn-money-pulse").addEventListener("click", () => moneyAct({ action: "refresh" }));
+    async function salesAct(payload) {
+      err("");
+      try {
+        const r = await api("/api/sales", { method: "POST", body: JSON.stringify(Object.assign({ nonce: deskNonce }, payload)) });
+        rememberNonce(r);
+        renderSales(r);
+        if ($("stripe-sales-key") && payload && payload.key) $("stripe-sales-key").value = "";
+        if (r.copy_text && navigator.clipboard && navigator.clipboard.writeText) {
+          try { await navigator.clipboard.writeText(r.copy_text); } catch (e) {}
+        }
+        if (r.message) err(r.ok || r.reason === "needs_sales_key" ? r.message : (r.error || r.message));
+        else if (!r.ok && (r.message || r.error)) err(r.message || r.error);
+      } catch (e) { err(e.message); }
+    }
+    $("btn-sales-approve").addEventListener("click", () => {
+      const id = ($("sales-item") && $("sales-item").dataset.id) || "";
+      if (!id) { err("No sales item waiting."); return; }
+      salesAct({ action: "approve", id: id });
+    });
+    $("btn-sales-deny").addEventListener("click", () => {
+      const id = ($("sales-item") && $("sales-item").dataset.id) || "";
+      if (!id) { err("No sales item waiting."); return; }
+      salesAct({ action: "deny", id: id });
+    });
+    $("btn-sales-copy").addEventListener("click", () => {
+      const id = ($("sales-item") && $("sales-item").dataset.id) || "";
+      if (!id) { err("No sales item to copy."); return; }
+      salesAct({ action: "copy", id: id });
+    });
+    $("btn-stripe-sales-key").addEventListener("click", () => {
+      const key = (($("stripe-sales-key") && $("stripe-sales-key").value) || "").trim();
+      if (!key) return;
+      salesAct({ action: "set_sales_key", key: key });
+    });
+    $("btn-watchman-close").addEventListener("click", () => watchmanAct("approve_close"));
+    $("btn-watchman-dismiss").addEventListener("click", () => watchmanAct("dismiss"));
+    $("btn-digest-pin").addEventListener("click", () => {
+      const input = $("digest-topic");
+      const topic = (input.value || "").trim();
+      if (!topic) return;
+      input.value = "";
+      digestAct("pin", topic);
+    });
+    $("digest-topic").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") $("btn-digest-pin").click();
+    });
+
+    $("btn-digest-refresh").addEventListener("click", () => digestAct("refresh"));
+    function motionVal() {
+      $("motion-cruise-val").textContent = $("motion-cruise").value;
+      $("motion-trail-val").textContent = Number($("motion-trail").value).toFixed(2);
+    }
+    async function motionSave(payload) {
+      err("");
+      try {
+        const r = await api("/api/motion", { method: "POST", body: JSON.stringify(Object.assign({ nonce: deskNonce }, payload)) });
+        rememberNonce(r);
+        renderMotion(r);
+        if (!r.ok && (r.message || r.error)) err(r.message || r.error);
+      } catch (e) { err(e.message); }
+    }
+    $("motion-cruise").addEventListener("input", motionVal);
+    $("motion-trail").addEventListener("input", motionVal);
+    $("motion-cruise").addEventListener("change", () => motionSave({ cruise_speed: Number($("motion-cruise").value) }));
+    $("motion-trail").addEventListener("change", () => motionSave({ trail_amp: Number($("motion-trail").value) }));
+    $("btn-motion-reset").addEventListener("click", () => motionSave({ action: "reset" }));
+    $("btn-motion-zerog").addEventListener("click", () => {
+      const label = (($("btn-motion-zerog") && $("btn-motion-zerog").textContent) || "").toLowerCase();
+      motionSave({ action: label.includes("land") ? "land" : "zero g" });
+    });
+    $("btn-motion-mode").addEventListener("click", () => {
+      const label = (($("btn-motion-mode") && $("btn-motion-mode").textContent) || "").toLowerCase();
+      motionSave({ action: label.includes("calm") ? "calm core" : "mesh monkeys" });
+    });
+    async function folderAct(action, extra) {
+      err("");
+      try {
+        const r = await api("/api/folder", { method: "POST", body: JSON.stringify(Object.assign({ action: action, nonce: deskNonce }, extra || {})) });
+        rememberNonce(r);
+        renderFolder(r);
+        if (!r.ok && (r.message || r.error)) err(r.message || r.error);
+        else if (r.message && r.hits) $("folder-body").textContent = r.message;
+      } catch (e) { err(e.message); }
+    }
+    $("btn-folder-pin").addEventListener("click", () => {
+      const path = ($("folder-path").value || "").trim();
+      if (path) folderAct("pin", { path: path });
+    });
+    $("folder-path").addEventListener("keydown", (e) => { if (e.key === "Enter") $("btn-folder-pin").click(); });
+    $("btn-folder-unpin").addEventListener("click", () => folderAct("unpin"));
+    $("btn-folder-search").addEventListener("click", () => {
+      const q = ($("folder-query").value || "").trim();
+      if (q) folderAct("search", { query: q });
+    });
+    $("folder-query").addEventListener("keydown", (e) => { if (e.key === "Enter") $("btn-folder-search").click(); });
+    $("btn-briefing-now").addEventListener("click", () => briefingAct("now"));
+    $("btn-briefing-toggle").addEventListener("click", () => briefingAct($("btn-briefing-toggle").textContent.indexOf("OFF") >= 0 ? "off" : "on"));
+    $("btn-briefing-time").addEventListener("click", () => briefingAct("time", { time: $("briefing-time").value || "08:00" }));
+    $("btn-learning-toggle").addEventListener("click", () => briefingAct($("btn-learning-toggle").textContent.indexOf("OFF") >= 0 ? "learning_off" : "learning_on"));
+    $("btn-briefing-alerts").addEventListener("click", async () => {
+      if (!("Notification" in window)) { err("This browser has no notifications."); return; }
+      try { const p = await Notification.requestPermission(); err(p === "granted" ? "Briefing alerts on." : "Alerts not allowed."); } catch (e) {}
+    });
+        $("btn-brain-toggle").addEventListener("click", async () => {
+      const on = $("btn-brain-toggle").textContent.indexOf("ON") >= 0;
+      try {
+        const r = await api("/api/brain", { method: "POST", body: JSON.stringify({ action: on ? "on" : "off", nonce: deskNonce }) });
+        rememberNonce(r);
+        renderBrain(r);
+        if (r && r.message) err(r.message);
+      } catch (e) { err("local brain toggle failed"); }
+    });
+$("btn-daily-off").addEventListener("click", async () => {
+      err("");
+      const on = $("btn-daily-off").textContent.indexOf("ON") >= 0;
+      try {
+        const r = await api("/api/daily", { method: "POST", body: JSON.stringify({ action: on ? "on" : "off", nonce: deskNonce }) });
+        rememberNonce(r);
+        renderDaily(r);
+        if (r.message) err(r.ok ? "" : r.message);
+        await loadDesk();
+      } catch (e) { err(e.message); }
+    });
+    $("btn-say").addEventListener("click", say);
+    $("btn-talk").addEventListener("click", async () => {
+      err("");
+      try {
+        const r = await api("/api/action", { method: "POST", body: JSON.stringify({ action: "talk" }) });
+        if (r.status) renderStatus(r.status);
+        else if (r.voice) renderTalk({ voice: r.voice });
+        if (r.error) err(r.error);
+        if (r.line && !(r.voice && r.voice.listening) && r.line.toLowerCase().indexOf("listening") < 0) {
+          showTab("chat");
+          addEphemeral($("chat"), $("chat-pill"), "talk-" + Date.now(), "vex", r.line);
+        }
+      } catch (e) { err(e.message); }
+    });
+    $("say").addEventListener("keydown", (e) => { if (e.key === "Enter") say(); });
+    $("btn-dream").addEventListener("click", () => dream("short"));
+    $("btn-deep").addEventListener("click", () => dream("deep"));
+    if (!T) {
+      err("Missing pairing token. Open the URL from Vex's Phone link menu.");
+    } else {
+      if (window.innerHeight < 840) {
+        statsBox.classList.add("collapsed");
+        $("btn-stats").textContent = "SHOW STATS";
+        $("btn-stats").setAttribute("aria-expanded", "false");
+      }
+      function revealComposer() {
+        const box = $("chat");
+        if (box) box.scrollTop = box.scrollHeight;
+        // Composer sits in document flow under the log (not overlay).
+        // On short screens, scroll the page so the log + input are both on screen.
+        const dock = document.querySelector(".dock");
+        if (dock) {
+          const need = dock.getBoundingClientRect().bottom - window.innerHeight;
+          if (need > 0) window.scrollBy(0, need);
+        }
+      }
+      refresh().then(() => {
+        revealComposer();
+        requestAnimationFrame(revealComposer);
+      }).catch((e) => err(e.message));
+      tickSprite();
+      setInterval(() => { refresh().catch(() => {}); }, 3000);
+      setInterval(tickSprite, 450);
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register(tokUrl("/sw.js") + "&v=2").catch(() => {});
+      }
+    }
+  </script>
+</body>
+</html>

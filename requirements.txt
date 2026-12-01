@@ -1,0 +1,5 @@
+# Runtime extras for Vex (Python 3.11).
+# The desktop pet itself uses the standard library + Tkinter.
+# These two are only needed for optional offline voice.
+vosk>=0.3.44
+sounddevice>=0.4.6

@@ -1,0 +1,5 @@
+{
+  "name": "",
+  "aliases": [],
+  "_comment": "Copy the name/aliases you want into %LOCALAPPDATA%/Vex/vex_config.json under the owner key after first run. Leave empty if you do not care. This example file is not loaded automatically."
+}
